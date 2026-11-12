@@ -43,8 +43,23 @@ jobs:
       - uses: azure/setup-helm@v4
       - run: helm lint helm/user-service
 
+
+  dependency-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan dependencies and the repository
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
   image-scan:
-    needs: [gitleaks, test, helm]
+    needs: [gitleaks, test, helm, dependency-scan]
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -62,11 +77,12 @@ jobs:
           trivy image --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed "user-service:${GITHUB_SHA}"
 
   build:
-    needs: [gitleaks, test, helm]
+    needs: [gitleaks, test, helm, dependency-scan]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: sigstore/cosign-installer@v3
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ECR_ROLE_ARN }}
@@ -79,7 +95,14 @@ jobs:
           aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
           docker build -t "$image" .
           trivy image --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed "$image"
+          trivy image --format cyclonedx --output sbom.cdx.json "$image"
           docker push "$image"
+          cosign sign --yes "$image"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ github.sha }}
+          path: sbom.cdx.json
 
   update-dev:
     needs: build

@@ -2,6 +2,26 @@
 
 The user service registers shoppers, checks passwords, and signs the JWT the other services trust. It is a Node.js service and listens on port 8002.
 
+
+## Platform path
+
+This is the path from DNS to the pod. The service below is one hop on it.
+
+```mermaid
+flowchart TD
+  browser[Browser] --> dns[Route 53 shop.env.infralabx.space]
+  dns --> cf[CloudFront]
+  cf -->|/images/*| s3[Private S3]
+  cf -->|/api/*| alb[ALB]
+  alb --> ing[Ingress]
+  ing --> gw[api-gateway]
+  gw --> svc[This service]
+  svc --> data[Aurora Redis or Amazon MQ]
+```
+
+The platform is highly available in two Availability Zones: two nodes, two pod replicas spread across zones, a PodDisruptionBudget, and a Horizontal Pod Autoscaler up to six replicas. Aurora has a writer and a reader behind RDS Proxy. Pre-prod and prod also replicate Aurora to `us-west-1`. Account numbers in docs are masked. Non-prod ends in `7726`. Prod ends in `6823`. Management ends in `5105`.
+
+
 ## Where it sits
 
 ```mermaid
@@ -22,8 +42,8 @@ flowchart LR
 
 The service repository holds the code, the Dockerfile, and the Helm chart. GitHub Actions is CI only.
 
-1. A pull request runs secret scanning, tests, Helm lint, and an image build. Trivy scans that image. The image is not pushed.
-2. A merge to `main` builds again, scans again, and pushes one tag to the dev ECR repository `dev-shopsphere-user-service`.
+1. A pull request runs Gitleaks, tests, Helm lint, a Trivy scan of the repository, and an image build. Trivy scans that image. The image is not pushed.
+2. A merge to `main` repeats the image scan, writes a CycloneDX SBOM, pushes one tag, and signs it with Cosign to the dev ECR repository `dev-shopsphere-user-service`.
 3. The same workflow updates only `user-service/values/dev.yaml` in [shopsphere-gitops](https://github.com/Johnson9393/shopsphere-gitops). The write uses a short-lived GitHub App token.
 4. Argo CD in the dev cluster sees the new tag and syncs. QA, UAT, pre-prod, and prod do not change until a pull request in the GitOps repository copies that tag into the value file for that environment.
 5. `@Johnson9393/qa-team` owns the QA and UAT value files. `@Johnson9393/release-team` owns pre-prod and prod. Prod does not sync itself. A person presses Sync in Argo CD.
