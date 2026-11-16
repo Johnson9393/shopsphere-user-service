@@ -13,7 +13,7 @@ This service listens on port 8002. SQL migration `node src/migrate.js` runs as a
 
 ## How to verify this service
 
-1. Open a pull request. Gitleaks, tests, Helm lint, the repository scan, and the image scan must be green. The image is not pushed.
+1. Open a pull request. Gitleaks, tests, Helm lint, SonarQube, the repository scan, and the image scan must be green. The image is not pushed.
 2. Merge to `main`. The pipeline scans again, writes the SBOM, pushes `shopsphere-user-service`, signs it, and updates only `values/dev.yaml`.
 3. In Argo CD at `https://argocd.dev.infralabx.space`, the dev application syncs. A column change is migrated, then the pods roll. Check the PreSync job is Complete and the Deployment is Ready.
 4. QA, UAT, pre-prod, and prod move only by a pull request in shopsphere-gitops. Prod still needs a person to press Sync.

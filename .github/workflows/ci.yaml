@@ -58,8 +58,22 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
+
+  sonar:
+    name: SonarQube
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: SonarQube scan
+        uses: sonarsource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
   image-scan:
-    needs: [gitleaks, test, helm, dependency-scan]
+    needs: [gitleaks, test, helm, dependency-scan, sonar]
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -77,7 +91,7 @@ jobs:
           trivy image --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed "user-service:${GITHUB_SHA}"
 
   build:
-    needs: [gitleaks, test, helm, dependency-scan]
+    needs: [gitleaks, test, helm, dependency-scan, sonar]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
