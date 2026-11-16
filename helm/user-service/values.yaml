@@ -11,5 +11,8 @@ secretStore: shopsphere
 migration:
   enabled: true
   command:
-    - node
-    - src/migrate.js
+    - java
+    - -jar
+    - /app/app.jar
+    - --shopsphere.migrate-only=true
+awsRegion: us-east-1

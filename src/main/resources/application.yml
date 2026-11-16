@@ -1,0 +1,19 @@
+server:
+  port: ${SERVER_PORT:8002}
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:users}
+    username: ${DB_USER:shopsphere}
+    password: ${DB_PASSWORD:shopsphere}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  flyway:
+    enabled: true
+shopsphere:
+  cognito:
+    enabled: ${COGNITO_ENABLED:false}
+    user-pool-id: ${COGNITO_USER_POOL_ID:}
+    client-id: ${COGNITO_CLIENT_ID:}
+    region: ${AWS_REGION:us-east-1}

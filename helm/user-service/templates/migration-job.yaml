@@ -16,7 +16,7 @@ spec:
         - name: migrate
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           env:
-{{ include "app.dbEnv" . | indent 12 }}
+{{ include "app.runtimeEnv" . | indent 12 }}
           command:
 {{ toYaml .Values.migration.command | indent 12 }}
 {{- end }}

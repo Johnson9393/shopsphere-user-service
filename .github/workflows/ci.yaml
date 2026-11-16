@@ -30,11 +30,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Install Maven
+        run: sudo apt-get update && sudo apt-get install -y maven
+      - uses: actions/setup-java@v4
         with:
-          node-version: "20"
-      - run: npm ci
-      - run: npm test --if-present
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: mvn -B -ntp test
 
   helm:
     runs-on: ubuntu-latest
@@ -43,13 +46,11 @@ jobs:
       - uses: azure/setup-helm@v4
       - run: helm lint helm/user-service
 
-
   dependency-scan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Scan dependencies and the repository
-        uses: aquasecurity/trivy-action@0.28.0
+      - uses: aquasecurity/trivy-action@0.28.0
         with:
           scan-type: fs
           scan-ref: .
@@ -58,7 +59,6 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
-
   sonar:
     name: SonarQube
     runs-on: ubuntu-latest
@@ -66,8 +66,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: SonarQube scan
-        uses: sonarsource/sonarqube-scan-action@v5
+      - uses: sonarsource/sonarqube-scan-action@v5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
@@ -78,17 +77,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ECR_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
-      - run: |
-          set -euo pipefail
-          account=$(aws sts get-caller-identity --query Account --output text)
-          registry="${account}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
-          docker build -t "user-service:${GITHUB_SHA}" .
-          trivy image --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed "user-service:${GITHUB_SHA}"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: user-service:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: trivy image --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed "user-service:${{ github.sha }}"
 
   build:
     needs: [gitleaks, test, helm, dependency-scan, sonar]
@@ -97,22 +98,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: sigstore/cosign-installer@v3
+      - uses: docker/setup-buildx-action@v3
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ECR_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
-      - run: |
+      - id: image
+        run: |
           set -euo pipefail
           account=$(aws sts get-caller-identity --query Account --output text)
-          registry="${account}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-          image="${registry}/${ECR_REPOSITORY}:${GITHUB_SHA}"
-          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
-          docker build -t "$image" .
-          trivy image --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed "$image"
-          trivy image --format cyclonedx --output sbom.cdx.json "$image"
-          docker push "$image"
-          cosign sign --yes "$image"
-
+          echo "name=${account}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${account}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.image.outputs.name }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: |
+          trivy image --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed "${{ steps.image.outputs.name }}"
+          trivy image --format cyclonedx --output sbom.cdx.json "${{ steps.image.outputs.name }}"
+          cosign sign --yes "${{ steps.image.outputs.name }}"
       - uses: actions/upload-artifact@v4
         with:
           name: sbom-${{ github.sha }}

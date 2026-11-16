@@ -14,6 +14,7 @@ spec:
       labels:
         app: {{ include "app.name" . }}
     spec:
+      serviceAccountName: user-service
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: topology.kubernetes.io/zone
@@ -25,7 +26,7 @@ spec:
         - name: {{ include "app.name" . }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           env:
-{{ include "app.dbEnv" . | indent 12 }}
+{{ include "app.runtimeEnv" . | indent 12 }}
           ports:
             - containerPort: {{ .Values.containerPort }}
           readinessProbe:
@@ -34,5 +35,5 @@ spec:
             initialDelaySeconds: 5
           resources:
             requests:
-              cpu: 50m
-              memory: 64Mi
+              cpu: 200m
+              memory: 512Mi

@@ -2,42 +2,51 @@
 {{- .Chart.Name }}
 {{- end }}
 
-{{- define "app.dbEnv" -}}
-- name: USER_DB_SSLMODE
-  value: require
-- name: USER_DB_HOST
+{{- define "app.runtimeEnv" -}}
+- name: SERVER_PORT
+  value: "8002"
+- name: AWS_REGION
+  value: {{ .Values.awsRegion | default "us-east-1" | quote }}
+- name: DB_HOST
   valueFrom:
     secretKeyRef:
       name: user-db
       key: host
-- name: USER_DB_READ_HOST
-  valueFrom:
-    secretKeyRef:
-      name: user-db
-      key: reader
-- name: USER_DB_PORT
+- name: DB_PORT
   valueFrom:
     secretKeyRef:
       name: user-db
       key: port
-- name: USER_DB_USER
+- name: DB_USER
   valueFrom:
     secretKeyRef:
       name: user-db
       key: username
-- name: USER_DB_PASSWORD
+- name: DB_PASSWORD
   valueFrom:
     secretKeyRef:
       name: user-db
       key: password
-- name: USER_DB_NAME
+- name: DB_NAME
   valueFrom:
     secretKeyRef:
       name: user-db
       key: dbname
-- name: JWT_SECRET
+- name: COGNITO_ENABLED
+  value: "true"
+- name: COGNITO_USER_POOL_ID
   valueFrom:
     secretKeyRef:
-      name: user-application
-      key: jwt
+      name: cognito
+      key: user_pool_id
+- name: COGNITO_CLIENT_ID
+  valueFrom:
+    secretKeyRef:
+      name: cognito
+      key: client_id
+- name: COGNITO_ISSUER
+  valueFrom:
+    secretKeyRef:
+      name: cognito
+      key: issuer
 {{- end }}
