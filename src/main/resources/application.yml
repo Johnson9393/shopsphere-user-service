@@ -17,3 +17,7 @@ shopsphere:
     user-pool-id: ${COGNITO_USER_POOL_ID:}
     client-id: ${COGNITO_CLIENT_ID:}
     region: ${AWS_REGION:us-east-1}
+
+logging:
+  pattern:
+    level: "trace_id=%mdc{trace_id} span_id=%mdc{span_id} %5p"
