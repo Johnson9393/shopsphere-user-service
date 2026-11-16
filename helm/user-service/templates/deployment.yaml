@@ -24,6 +24,8 @@ spec:
       containers:
         - name: {{ include "app.name" . }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          env:
+{{ include "app.dbEnv" . | indent 12 }}
           ports:
             - containerPort: {{ .Values.containerPort }}
           readinessProbe:
