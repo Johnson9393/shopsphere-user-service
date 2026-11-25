@@ -4,6 +4,8 @@ metadata:
   name: {{ include "app.name" . }}
   labels:
     app: {{ include "app.name" . }}
+  annotations:
+    secret.reloader.stakater.com/reload: user-db
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
